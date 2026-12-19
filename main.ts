@@ -10,7 +10,13 @@
 // for it: entry.png inside the output directory (a whole JPEG is accepted
 // there, at most 1 MiB and exactly 1024x1024).
 
-import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -30,6 +36,13 @@ copyFileSync(source, destination);
 const { size } = statSync(destination);
 if (size > 1024 * 1024) {
   throw new Error(`entry image too large: ${size} bytes (cap 1048576)`);
+}
+
+// The gate wants a whole PNG or JPEG: check the JPEG magic bytes so a
+// truncated or wrong-format asset fails here instead of at grading.
+const head = readFileSync(destination).subarray(0, 3);
+if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) {
+  throw new Error("entry image is not a JPEG (bad magic bytes)");
 }
 
 console.log(`wrote ${destination} (${size} bytes, 1024x1024 JPEG)`);
